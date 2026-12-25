@@ -1,0 +1,47 @@
+/* DocLexis portfolio: turns a student's own details and approved pieces into a page. No generated text. */
+(() => {
+'use strict';
+const DC = window.DocLexis = window.DocLexis || {}, F = DC.folio = {}, esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+F.TPL = [['clinical', 'Clinical', 'Regulatory writing and publications'], ['editorial', 'Editorial', 'Medical communications'], ['content', 'Content', 'Healthcare content']];
+F.ACC = [['ink', 'Ink blue', '#2c4a6e'], ['pine', 'Pine green', '#34594a'], ['wine', 'Wine red', '#74343f'], ['umber', 'Umber', '#6d5230']];
+F.SERV = { 'Healthcare content': ['Patient education', 'Health blog articles', 'Hospital and clinic web pages', 'Health newsletters', 'Social media content', 'Health app text', 'Plain-language rewriting'], 'Medical communications': ['Slide decks for healthcare professionals', 'CME modules', 'Referenced claims', 'MLR review support', 'Medical information letters', 'Advisory board summaries', 'Evidence tables and literature summaries'], 'Regulatory writing': ['Patient safety narratives', 'Clinical study report sections', 'Protocol synopses', 'Informed consent forms', "Investigator's Brochure updates", 'PBRER and signal documents', 'Lay summaries of trial results'], 'Scientific publications': ['Structured abstracts', 'Case reports', 'Original articles', 'Conference posters', 'Cover letters', 'Responses to reviewers', 'Reference checking'] };
+F.AREAS = ['Cardiology', 'Dentistry and oral health', 'Dermatology', 'Diabetes and endocrinology', 'Gastroenterology', 'Geriatrics', 'Infectious disease', 'Mental health', 'Neurology', 'Nutrition', 'Oncology', 'Paediatrics', 'Pharmacovigilance', 'Respiratory medicine', 'Rheumatology', "Women's health"];
+F.TOOLS = ['Microsoft Word', 'Microsoft PowerPoint', 'Microsoft Excel', 'Google Docs', 'PubMed', 'Zotero', 'Mendeley', 'EndNote', 'Canva', 'WordPress'];
+F.BUZZ = ['passionate', 'wordsmith', 'guru', 'ninja', 'rockstar', 'results-driven', 'results driven', 'synergy', 'leverage', 'cutting-edge', 'dynamic', 'go-getter', 'think outside the box', 'world-class', 'unparalleled', 'storyteller', 'seasoned', 'perfectionist', 'hard-working', 'hardworking', 'detail-oriented', 'team player', 'compelling', 'unlock', 'elevate', 'crafting'];
+F.LABEL = 'Practice sample written for training'; F.FOOT = 'Samples developed during the Corporate Doctor Medical Writing programme';
+F.blank = () => ({ tpl: 'clinical', acc: 'ink', foot: true, name: '', cred: '', loc: '', email: '', linkedin: '', summary: '', services: [], areas: [], docs: [], tools: [], samples: [], edu: [], contact: '' });
+F.words = s => (String(s || '').match(/\S+/g) || []).length;
+F.buzz = s => F.BUZZ.filter(b => new RegExp('\\b' + b.replace('-', '[- ]') + '\\b', 'i').test(s || ''));
+F.link = u => { u = String(u || '').trim(); if (!u) return ''; if (!/^https?:\/\//i.test(u)) u = 'https://' + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes('.') ? x.href : ''; } catch (e) { return ''; } };
+// the text of one approved piece: whole, or about the first 110 words
+F.body = (s, w, t) => {
+  const box = document.createElement('div'); let h = '';
+  if (w.grid && t && t.grid) h += `<table><tbody><tr><th></th>${t.grid.cols.map(c => `<th>${esc(c.l)}</th>`).join('')}</tr>${t.grid.rows.map(r => `<tr><td><strong>${esc(r[1])}</strong></td>${t.grid.cols.map(c => `<td>${esc((w.grid[r[0]] || {})[c.k] || '')}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  box.innerHTML = h + DC.clean(w.html); const tot = LX.words(box.innerHTML), f = box.firstElementChild; if (f && /^H[123]$/.test(f.tagName) && f.textContent.trim().toLowerCase() === String(s.title || '').trim().toLowerCase()) f.remove();
+  let cut = false; if (s.show !== 'full') { let n = 0; for (const c of [...box.children]) { if (n >= 110) { c.remove(); cut = true; } else n += F.words(c.textContent); } while (cut && box.lastElementChild && (/^H[123]$/.test(box.lastElementChild.tagName) || /:$/.test(box.lastElementChild.textContent.trim()))) { box.lastElementChild.remove(); cut = true; } }
+  const refs = !cut && (w.refs || []).filter(x => x.trim()); return { html: box.innerHTML + (refs && refs.length ? `<h3>References</h3><ol class="rfl">${refs.map(r => `<li>${esc(r)}</li>`).join('')}</ol>` : ''), cut, tot };
+};
+// works: { task_id: { html, refs, grid, t: { ti, g, aud, grid } } }, approved pieces only
+F.html = (d, works) => {
+  const ac = (F.ACC.find(a => a[0] === d.acc) || F.ACC[0])[2], sm = (d.samples || []).filter(s => works[s.id]).map((s, i) => { const w = works[s.id]; return { ...s, n: i, b: F.body(s, w, w.t), type: s.type || w.t.g, aud: s.aud || w.t.aud }; });
+  const li = F.link(d.linkedin), con = [d.loc && esc(d.loc), d.email && `<a href="mailto:${esc(d.email)}">${esc(d.email)}</a>`, li && `<a href="${esc(li)}" rel="noopener" target="_blank">${esc(li.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''))}</a>`].filter(Boolean);
+  const name = `<h1>${esc(d.name) || 'Your name'}${d.cred ? `<span class="cr">${esc(d.cred)}</span>` : ''}</h1>`, L = a => `<ul class="pl">${a.map(x => `<li>${esc(x)}</li>`).join('')}</ul>`;
+  const sec = (c, l, h) => h ? `<section class="ps ${c}"><h2>${l}</h2><div>${h}</div></section>` : '', lst = (c, l, a) => sec(c, l, a && a.length ? L(a) : '');
+  const edu = (d.edu || []).filter(e => e.t).map(e => `<li><b>${esc(e.t)}</b>${e.o || e.y ? `<span>${[e.o, e.y].filter(Boolean).map(esc).join(', ')}</span>` : ''}</li>`).join('');
+  const meta = s => `<dl class="sm"><div><dt>Document type</dt><dd>${esc(s.type)}</dd></div><div><dt>Audience</dt><dd>${esc(s.aud)}</dd></div><div><dt>Length</dt><dd>${s.b.tot} words</dd></div></dl>`, tag = `<p class="tag">${F.LABEL}</p>`, end = s => s.b.cut ? `<p class="exc">Excerpt. The full text has ${s.b.tot} words.</p>` : '';
+  const piece = s => `<article class="sp ${s.show === 'full' ? 'full' : 'part'}${s.n ? '' : ' one'}" id="sample-${s.n + 1}"><header><h3>${esc(s.title)}</h3>${s.purpose ? `<p class="pu">${esc(s.purpose)}</p>` : ''}${meta(s)}${tag}</header><div class="tx">${s.b.html}${end(s)}</div></article>`;
+  const note = '<p class="nt">Companies, products, studies and patients in these samples are invented.</p>', contact = [d.contact && `<p>${esc(d.contact)}</p>`, con.length && `<p class="cl">${con.slice(d.loc ? 1 : 0).join('<br>') || con[0]}</p>`].filter(Boolean).join(''), ft = d.foot ? `<footer class="pf-foot">${F.FOOT}</footer>` : '';
+  let b;
+  if (d.tpl === 'editorial') b = `<header class="pfh">${d.loc ? `<p class="lb">Medical writer, ${esc(d.loc)}</p>` : '<p class="lb">Medical writer</p>'}${name}${d.summary ? `<p class="ld">${esc(d.summary)}</p>` : ''}<p class="cn">${con.slice(d.loc ? 1 : 0).join('<i></i>')}</p></header>
+    ${sm.length ? `<section class="ix"><h2>Selected writing</h2><div class="gr2">${sm.map(s => `<div><p class="lb">${esc(s.type)}</p><h3><a href="#sample-${s.n + 1}" data-j="sample-${s.n + 1}">${esc(s.title)}</a></h3>${s.purpose ? `<p>${esc(s.purpose)}</p>` : ''}<p class="mt2">${esc(s.aud)}. ${s.b.tot} words.</p></div>`).join('')}</div>${note}</section>` : ''}
+    <div class="c3">${lst('', 'Services', d.services)}${lst('', 'Therapeutic areas', d.areas)}${lst('', 'Documents', d.docs)}${lst('', 'Tools', d.tools)}</div>${sm.map(piece).join('')}<div class="c2">${sec('', 'Education and training', edu && `<ul class="ed">${edu}</ul>`)}${sec('', 'Contact', contact)}</div>${ft}`;
+  else if (d.tpl === 'content') b = `<header class="pfh"><div>${name}${d.summary ? `<p class="ld">${esc(d.summary)}</p>` : ''}</div><div class="cn">${con.map(c => `<p>${c}</p>`).join('')}</div></header>
+    ${d.services.length ? `<section class="sv"><h2>What I write</h2>${L(d.services)}</section>` : ''}${sm.length ? `<section class="wk"><h2>Writing samples</h2>${note}${sm.map(piece).join('')}</section>` : ''}
+    <div class="c3">${lst('', 'Health topics', d.areas)}${lst('', 'Document types', d.docs)}${lst('', 'Tools', d.tools)}</div><div class="c2">${sec('', 'Education and training', edu && `<ul class="ed">${edu}</ul>`)}${sec('', 'Contact', contact)}</div>${ft}`;
+  else b = `<header class="pfh">${name}<div class="cn">${con.map(c => `<p>${c}</p>`).join('')}</div></header>${sec('', 'Profile', d.summary && `<p>${esc(d.summary)}</p>`)}${lst('', 'Services', d.services)}${lst('', 'Document types', d.docs)}${lst('', 'Therapeutic areas', d.areas)}${lst('', 'Tools', d.tools)}${sec('', 'Education and training', edu && `<ul class="ed">${edu}</ul>`)}
+    ${sm.length ? sec('ix', 'Writing samples', `<table><thead><tr><th>Title</th><th>Document type</th><th>Words</th></tr></thead><tbody>${sm.map(s => `<tr><td><a href="#sample-${s.n + 1}" data-j="sample-${s.n + 1}">${esc(s.title)}</a></td><td>${esc(s.type)}</td><td>${s.b.tot}</td></tr>`).join('')}</tbody></table>${note}`) : ''}${sm.map(piece).join('')}${sec('', 'Contact', contact)}${ft}`;
+  return `<div class="pfw"><div class="pf ${esc(d.tpl)}" style="--ac:${ac}">${b}</div></div>`;
+};
+F.jump = el => el.querySelectorAll('[data-j]').forEach(a => a.onclick = e => { e.preventDefault(); const x = el.querySelector('#' + a.dataset.j); if (x) x.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth' }); });
+F.print = demo => { if (demo && window.self !== window.top) return false; window.print(); return true; };
+})();
